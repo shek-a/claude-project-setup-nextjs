@@ -23,6 +23,12 @@ const noDirectEnvAccess = {
   message: "Read the environment only in src/config/ (server.ts or public.ts), through its Zod schema; import the parsed config elsewhere.",
 };
 
+// A context reaches another only through an adapter in its infrastructure/ (the shared kernel excepted).
+const noOtherContextImports = {
+  regex: "^@/contexts/(?!shared-kernel(/index)?$)[^/]+(/index)?$",
+  message: "domain/ and application/ never import another context: declare a port in application/ and implement it with an adapter in infrastructure/.",
+};
+
 // Boundary policies are last-match-wins: an element reaches others only through index.ts,
 // and a later policy re-allows imports within the same element.
 const throughIndexOnly = (fromTypes, toTypes, message) => ({
@@ -117,11 +123,23 @@ export default tseslint.config(
     },
   },
   {
+    // Application layer: framework-free like the rest of the context, and other contexts only through a port and an adapter
+    files: ["src/contexts/*/application/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [noRelativeImports, noOtherContextImports, {
+          group: ["next", "next/*", "react", "react-dom", "@/features/**", "@/app/**", "@/ui/**", "@/auth/**", "@/cache/**", "@/routes"],
+          message: "A bounded context must not depend on Next.js, React, the UI, or request helpers: pass what it needs as arguments.",
+        }],
+      }],
+    },
+  },
+  {
     // The domain layer must stay pure: no framework, no React, no infrastructure, no outer layers
     files: ["src/contexts/*/domain/**/*.ts"],
     rules: {
       "no-restricted-imports": ["error", {
-        patterns: [noRelativeImports, {
+        patterns: [noRelativeImports, noOtherContextImports, {
           group: ["next", "next/*", "react", "react-dom", "server-only", "@prisma/*", "drizzle-orm*", "**/infrastructure/**", "**/application/**", "@/features/**", "@/app/**", "@/ui/**", "@/auth/**", "@/cache/**", "@/routes"],
           message: "The domain layer must not depend on frameworks, infrastructure, or outer layers.",
         }],

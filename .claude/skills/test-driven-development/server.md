@@ -89,3 +89,7 @@ export default defineConfig({
   },
 });
 ```
+
+## Adapters that call another context
+
+The calling context's use-case tests replace its port (`CarAvailability`) with a fixed answer. That proves the use case, not that the other context still behaves the way the port assumes, so each adapter gets its own test against the real other context: call the adapter, with the upstream context wired through its public interface and only its repositories replaced by in-memory ones, and assert on the translated result for each case the port distinguishes (available, unavailable, the upstream's failures). When the upstream context changes what a status or failure means, this test fails, not production.
